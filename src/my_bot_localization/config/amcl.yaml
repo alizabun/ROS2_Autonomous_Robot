@@ -1,0 +1,91 @@
+amcl:
+  ros__parameters:
+    
+    # =========================================================================
+    # 1. TIME & FRAME SETTINGS 🌍
+    # =========================================================================
+    use_sim_time: True               # Set True for simulation, False for a real robot.
+    base_frame_id: "base_footprint"  # Robot base frame (must match URDF).
+    odom_frame_id: "odom"            # Odometry reference frame.
+    global_frame_id: "map"           # Static map reference frame.
+    tf_broadcast: true               # Publish the map→odom transform. Required.
+    transform_tolerance: 1.0         # TF extrapolation tolerance (s). Increase to 2.0–3.0 if you see extrapolation errors.
+
+    # =========================================================================
+    # 2. MOTION MODEL & ODOMETRY NOISE (ALPHAS) 🚗
+    # Describes the robot's mechanical imprecision to AMCL.
+    # =========================================================================
+    robot_model_type: "nav2_amcl::DifferentialMotionModel" # Differential-drive model. Change for omni-directional robots.
+    alpha1: 0.2 # Rotational error from rotation (expected vs. actual turn angle).
+    alpha2: 0.2 # Rotational error from translation (lateral drift while driving straight).
+    alpha3: 0.2 # Translational error from translation (wheel slip / under-travel).
+    alpha4: 0.2 # Translational error from rotation (forward drift while turning).
+    # NOTE: On slippery surfaces, increase alphas so AMCL trusts Lidar more than odometry.
+
+    # =========================================================================
+    # 3. PARTICLE FILTER DYNAMICS 🦠
+    # Particle count, distribution, and statistical tuning.
+    # =========================================================================
+    min_particles: 500   # Minimum number of particles maintained at all times.
+    max_particles: 2000  # Maximum particles when the robot is uncertain. Reduce to 1000 if CPU is constrained.
+    resample_interval: 1 # Resample every N updates (1 = every update). Rarely changed.
+    pf_err: 0.05         # Acceptable error in the particle population's distribution.
+    pf_z: 0.99           # Z-score for the population statistics. Both pf_err and pf_z are internal filter math — rarely modified.
+    save_pose_rate: 0.5  # Rate (Hz) at which the last known pose is persisted, so the robot remembers its position across restarts.
+
+    # =========================================================================
+    # 4. UPDATE RULES ⏱️
+    # Minimum motion before AMCL triggers a new filter update.
+    # =========================================================================
+    update_min_d: 0.25   # Min linear displacement (m) before updating.
+    update_min_a: 0.2    # Min angular displacement (rad, ~11°) before updating.
+
+    # =========================================================================
+    # 5. KIDNAPPED ROBOT RECOVERY 🛸
+    # Handles the case where the robot is physically moved to an unknown location.
+    # =========================================================================
+    recovery_alpha_fast: 0.0 # Fast recovery weight — rate of injecting random particles on sudden delocalization. (0.0 = disabled).
+    recovery_alpha_slow: 0.0 # Slow recovery weight — gradual correction for drift over time.
+    # NOTE: Leave at 0.0 for robots that are never manually relocated.
+    # Set to ~0.1 / 0.001 for small test robots that may be picked up and moved.
+
+    # =========================================================================
+    # 6. LIDAR (LASER) GENERAL SETTINGS 👁️
+    # =========================================================================
+    scan_topic: scan             # Laser scan topic name.
+    laser_max_range: 100.0       # Max usable range (m). Readings beyond this are ignored.
+    laser_min_range: -1.0        # Negative value means "use the sensor's hardware minimum."
+    max_beams: 60                # Number of evenly-spaced beams sub-sampled per scan to limit CPU load.
+    laser_model_type: "likelihood_field" # Sensor model. Likelihood field is faster and more robust.
+
+    # =========================================================================
+    # 7. LASER MODEL WEIGHTS & SIGMAS 📊
+    # Likelihood-field model parameters — how well do beams match the map?
+    # =========================================================================
+    laser_likelihood_max_dist: 2.0 # Max distance (m) to inflate obstacles in the likelihood field.
+    z_hit: 0.5                   # Probability weight for a beam hitting the expected obstacle.
+    z_rand: 0.5                  # Probability weight for random / noise readings.
+    z_max: 0.05                  # Probability weight for max-range (no return) readings.
+    z_short: 0.05                # Probability weight for unexpectedly short readings.
+    sigma_hit: 0.2               # Std. deviation (m) of the hit-measurement Gaussian. Increase for noisier sensors.
+    lambda_short: 0.1            # Exponential decay rate for the short-reading distribution.
+
+    # =========================================================================
+    # 8. BEAM SKIP (Dynamic Obstacle Rejection) 🏃‍♂️
+    # Ignores beams caused by objects not present in the static map (people, boxes, etc.).
+    # =========================================================================
+    do_beamskip: false           # Enable in crowded / dynamic environments.
+    beam_skip_distance: 0.5      # Beams hitting objects ≥0.5 m from the nearest map wall are considered dynamic.
+    beam_skip_threshold: 0.3     # If >30% of beams are dynamic, skip the entire scan update to avoid corruption.
+    beam_skip_error_threshold: 0.9 # Error tolerance ratio to prevent algorithmic lock-up when beam skip is active.
+
+    # =========================================================================
+    # 9. INITIAL POSE 🏁
+    # Starting position when the system boots.
+    # =========================================================================
+    set_initial_pose: true       # If false, the robot remains unlocalized until a manual "2D Pose Estimate" is given in RViz.
+    initial_pose:
+      x: 0.0                     # Initial X position on the map.
+      y: 0.0                     # Initial Y position on the map.
+      z: 0.0                     # Height (2D robot — always 0).
+      yaw: 0.0                   # Initial heading (rad). 0.0 = positive X-axis.

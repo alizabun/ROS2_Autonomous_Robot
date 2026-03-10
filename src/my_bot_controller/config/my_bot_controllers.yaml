@@ -1,0 +1,89 @@
+# --- 1. CONTROLLER MANAGER ---
+# Registers all available controllers and broadcasters with ros2_control.
+controller_manager:
+  ros__parameters:
+    update_rate: 100 # Control loop frequency (Hz).
+    use_sim_time: true # Use Gazebo simulation clock.
+
+    # Standard differential-drive controller.
+    my_bot_controller:
+      type: diff_drive_controller/DiffDriveController
+
+    # Publishes joint states (positions, velocities) required by robot_state_publisher.
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    # Low-level velocity controller for custom Python-based IK.
+    simple_velocity_controller:
+      type: velocity_controllers/JointGroupVelocityController
+
+
+# --- 2. DIFF-DRIVE CONTROLLER (my_bot_controller) ---
+# Active when use_simple_controller is False.
+my_bot_controller:
+  ros__parameters:
+    type        : diff_drive_controller/DiffDriveController
+    
+    # Wheel joint names — must match URDF exactly.
+    left_wheel_names  : ['left_wheel_joint']
+    right_wheel_names : ['right_wheel_joint']
+
+    publish_rate: 50.0               # Odometry publish rate (Hz).
+    
+    # Odometry covariance diagonals (for downstream filters such as EKF).
+    pose_covariance_diagonal : [0.001, 0.001, 1.0e-3, 1.0e-3, 1.0e-3, 0.01]
+    twist_covariance_diagonal: [0.001, 0.001, 1.0e-3, 1.0e-3, 1.0e-3, 0.01]
+
+    # --- Physical Dimensions ---
+    wheel_separation : 0.39          # Distance between wheel centers (m).
+    wheel_radius : 0.075             # Wheel radius (m).
+
+    # Calibration multipliers — adjust if the robot drifts when driving straight.
+    wheel_separation_multiplier: 1.0
+    left_wheel_radius_multiplier: 1.0
+    right_wheel_radius_multiplier: 1.0
+
+    # Safety: stop the robot if no cmd_vel is received within this timeout (s).
+    cmd_vel_timeout: 0.5
+
+    # Base frame for odometry.
+    base_frame_id: base_footprint
+
+    # Clamp and republish velocities that exceed the configured limits.
+    publish_limited_velocity: true
+
+    # Publish individual wheel velocity feedback (useful for debugging).
+    publish_wheel_data: true
+
+    # Publish the odom → base_footprint TF. Must be true for SLAM / navigation.
+    enable_odom_tf: true
+
+    # --- Velocity & Acceleration Limits ---
+    linear:
+      x:
+        has_velocity_limits    : true
+        max_velocity           : 1.0  # Max forward speed (m/s).
+        min_velocity           : -0.5 # Max reverse speed (m/s).
+        has_acceleration_limits: true
+        max_acceleration       : 0.8  # Forward acceleration limit (m/s²).
+        min_acceleration       : -0.4 # Braking deceleration limit (m/s²).
+        has_jerk_limits        : false
+        max_jerk               : 5.0
+    angular:
+      z:
+        has_velocity_limits    : true
+        max_velocity           : 1.7  # Max yaw rate (rad/s).
+        has_acceleration_limits: true
+        max_acceleration       : 1.5  # Yaw acceleration limit (rad/s²).
+        has_jerk_limits        : false
+        max_jerk               : 2.5
+
+
+# --- 3. SIMPLE VELOCITY CONTROLLER ---
+# Active when use_simple_controller is True.
+# Provides raw joint velocity commands; all kinematics are handled in user code.
+simple_velocity_controller:
+  ros__parameters:
+    joints:
+      - left_wheel_joint
+      - right_wheel_joint
