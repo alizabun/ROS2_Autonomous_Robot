@@ -117,7 +117,7 @@ def generate_launch_description():
     # Waits 5 s for Gazebo and sim clock to initialize before spawning nodes.
     # -------------------------------------------------------------------------
     delayed_localization_nodes = TimerAction(
-        period=8.0,  # 8-second startup delay.
+        period=10.0,  # 10-second startup delay.
         actions=[
             nav2_map_server,
             nav2_amcl,

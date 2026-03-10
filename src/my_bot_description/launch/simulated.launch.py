@@ -14,12 +14,19 @@ def generate_launch_description():
     my_bot_localization_pkg = get_package_share_directory("my_bot_localization")
     my_bot_mapping_pkg = get_package_share_directory("my_bot_mapping")
 
+    world_name_arg = DeclareLaunchArgument(
+        'world_name',
+        default_value='empty',
+        description='Gazebo world to load (also used as map name for localization)'
+    )
+
     mode_arg = DeclareLaunchArgument(
         'mode',
         default_value='none',
         description='Operating mode: mapping, localization, or none'
     )
 
+    selected_world = LaunchConfiguration('world_name')
     selected_mode = LaunchConfiguration('mode')
 
     # --- 2. GAZEBO SIMULATION ---
@@ -31,6 +38,9 @@ def generate_launch_description():
                 "gazebo.launch.py"
             )
         ),
+        launch_arguments={
+            "world_name": selected_world,
+        }.items(),
     )
     
     # --- 3. CONTROLLER ---
@@ -60,6 +70,7 @@ def generate_launch_description():
         ),
         launch_arguments={
             "use_sim_time": "True",
+            "map_name": selected_world,
         }.items(),
         condition=IfCondition(PythonExpression(["'", selected_mode, "' == 'localization'"])),
     )
@@ -83,6 +94,7 @@ def generate_launch_description():
 
     # --- LAUNCH DESCRIPTION ---
     return LaunchDescription([
+        world_name_arg,
         mode_arg,
         gazebo,
         controller,

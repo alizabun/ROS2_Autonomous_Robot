@@ -1,77 +1,85 @@
-# 🤖 My Bot — ROS 2 Differential-Drive Robot
-
-A modular ROS 2 workspace for simulating a differential-drive mobile robot with **SLAM**, **localization**, and **teleoperation** capabilities. Built with Gazebo (Fortress / Harmonic), ros2_control, Nav2, and SLAM Toolbox.
+# ROS 2 Differential-Drive Robot
 
 <p align="center">
-  <img src="https://img.shields.io/badge/ROS_2-Humble_|_Iron_|_Jazzy-blue?logo=ros" alt="ROS 2" />
-  <img src="https://img.shields.io/badge/Simulator-Gazebo-orange?logo=gazebo" alt="Gazebo" />
-  <img src="https://img.shields.io/badge/License-Apache_2.0-green" alt="License" />
+  <img src="https://img.shields.io/badge/ROS_2-Humble_|_Jazzy-22314E?logo=ros&logoColor=white" alt="ROS 2" />
+  <img src="https://img.shields.io/badge/Simulator-Gazebo-F58113?logo=gazebo&logoColor=white" alt="Gazebo" />
+  <img src="https://img.shields.io/badge/License-Apache_2.0-D22128" alt="License" />
 </p>
 
----
-
-## 📋 Table of Contents
-
-- [Features](#-features)
-- [Architecture](#-architecture)
-- [Prerequisites](#-prerequisites)
-- [Installation](#-installation)
-- [Quick Start](#-quick-start)
-- [Usage](#-usage)
-- [Project Structure](#-project-structure)
-- [Configuration](#-configuration)
-- [License](#-license)
+A modular ROS 2 workspace for a differential-drive mobile robot featuring **SLAM-based mapping**, **AMCL localization**, and **keyboard teleoperation** within Gazebo simulation environments. The entire stack — from physics simulation to autonomous localization — is launched through a single, parameterized command.
 
 ---
 
-## ✨ Features
+## 📺 Quick Demo
 
-- **Differential-drive robot** with two powered wheels and two passive casters
-- **Xacro-based URDF** with parameterized dimensions, inertia macros, and modular includes
-- **Multi-distro support** — automatic detection of Humble (Ignition) vs. Iron+ (Gazebo)
-- **Single launch command** to start Gazebo + controllers + SLAM or localization
-- **SLAM Toolbox** integration for real-time map building
-- **Nav2 AMCL** localization on pre-built maps
-- **Lidar & IMU** sensors bridged from Gazebo to ROS 2
-- **Configurable worlds** — switch between environments at launch time
+<p align="center">
+  <img src="./media/mapping_demo.gif" alt="SLAM Mapping Demo" width="720" />
+</p>
+
+<p align="center"><em>Real-time occupancy grid construction using SLAM Toolbox while teleoperating the robot through a furnished environment.</em></p>
 
 ---
 
-## 🏗 Architecture
+## Table of Contents
 
-The workspace is split into four focused packages:
+- [Architecture](#architecture)
+- [Technical Stack](#technical-stack)
+- [Prerequisites](#prerequisites)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Project Structure](#project-structure)
+- [Robot Specifications](#robot-specifications)
+- [License](#license)
+- [Author](#author)
+
+---
+
+## Architecture
+
+The workspace is organized into four decoupled ROS 2 packages, each responsible for a distinct functional layer:
 
 | Package | Responsibility |
 |---|---|
-| `my_bot_description` | URDF/Xacro model, Gazebo worlds, simulation launch |
-| `my_bot_controller` | ros2_control config, diff-drive and velocity controllers |
-| `my_bot_mapping` | SLAM Toolbox configuration and launch |
-| `my_bot_localization` | AMCL localization, pre-built maps, Nav2 lifecycle setup |
+| **my_bot_description** | Xacro/URDF robot model, Gazebo world definitions, sensor bridges, and the top-level simulation launcher |
+| **my_bot_controller** | ros2_control hardware interface configuration, differential-drive controller, and joint state broadcaster |
+| **my_bot_mapping** | SLAM Toolbox integration for real-time occupancy grid generation with map persistence |
+| **my_bot_localization** | Nav2 AMCL particle-filter localization on pre-built maps with lifecycle-managed nodes |
+
+**Launch Hierarchy:**
 
 ```
-                  simulated.launch.py
-                 ┌────────┴────────┐
-                 │                 │
-          gazebo.launch.py   controller.launch.py
-          (Gazebo + URDF +     (ros2_control +
-           gz_bridge)         diff_drive_controller)
-                 │
-        ┌────────┴────────┐
-        │                 │
-  slam.launch.py   global_localization.launch.py
-  (SLAM Toolbox)        (Nav2 AMCL)
+simulated.launch.py  ← Single entry point
+├── gazebo.launch.py ........... Gazebo sim + URDF spawn + sensor bridges (Clock, IMU, Lidar)
+├── controller.launch.py ....... ros2_control: JointStateBroadcaster + DiffDriveController
+├── slam.launch.py ............. [mode:=mapping]      SLAM Toolbox + Map Saver
+└── global_localization.launch.py [mode:=localization] Nav2 Map Server + AMCL + Lifecycle Manager
 ```
 
 ---
 
-## 📦 Prerequisites
+## Technical Stack
 
-- **ROS 2** — Humble, Iron, or Jazzy
-- **Gazebo** — Fortress (Humble) or Harmonic (Iron+)
-- Required ROS 2 packages:
+| Layer | Technology |
+|---|---|
+| Simulation | **Gazebo** (Fortress on Humble / Harmonic on Jazzy) with GPU-accelerated ray-cast Lidar and IMU |
+| Robot Model | **Xacro/URDF** with parameterized geometry, inertia macros, and multi-distro Gazebo plugin selection |
+| Motor Control | **ros2_control** with `diff_drive_controller/DiffDriveController` publishing wheel odometry |
+| Mapping | **SLAM Toolbox** (`async_slam_toolbox_node`) — graph-based SLAM with loop closure |
+| Localization | **Nav2 AMCL** — Adaptive Monte Carlo Localization with likelihood-field laser model |
+| Lifecycle | **Nav2 Lifecycle Manager** — deterministic Configure → Activate transitions for managed nodes |
+| Sensor Bridge | **ros_gz_bridge** — Clock, IMU (`/imu/out`), and LaserScan (`/scan`) bridged to ROS 2 |
+
+---
+
+## Prerequisites
+
+- **ROS 2** Humble Hawksbill or Jazzy Jalisco
+- **Gazebo** Fortress (Humble) or Harmonic (Jazzy)
+
+Install the required packages:
 
 ```bash
-sudo apt install \
+sudo apt update && sudo apt install -y \
   ros-${ROS_DISTRO}-ros-gz \
   ros-${ROS_DISTRO}-ros2-control \
   ros-${ROS_DISTRO}-ros2-controllers \
@@ -82,184 +90,160 @@ sudo apt install \
   ros-${ROS_DISTRO}-key-teleop
 ```
 
-> **Humble only:** Also install `ros-humble-ign-ros2-control`
+> **Humble only:** `sudo apt install ros-humble-ign-ros2-control`
 
 ---
 
-## 🔧 Installation
+## Installation
 
 ```bash
-# 1. Clone the repository
-mkdir -p ~/my_bot_ws/src
-cd ~/my_bot_ws/src
-git clone https://github.com/<your-username>/my_bot_ws.git .
+# Clone the repository
+mkdir -p ~/my_bot_ws/src && cd ~/my_bot_ws/src
+git clone https://github.com/alizabun/my_bot_ws.git .
 
-# 2. Install dependencies
+# Resolve dependencies
 cd ~/my_bot_ws
 rosdep install --from-paths src --ignore-src -r -y
 
-# 3. Build
+# Build
 colcon build --symlink-install
 
-# 4. Source the workspace
+# Source the workspace
 source install/setup.bash
 ```
 
 ---
 
-## 🚀 Quick Start
+## Usage
 
-Launch the full simulation with a **single command**:
+### Single-Command Launch
+
+The entire simulation stack is controlled through **one launch file** with two parameters:
 
 ```bash
-ros2 launch my_bot_description simulated.launch.py world_name:=small_house mode:=mapping
+ros2 launch my_bot_description simulated.launch.py world_name:=<WORLD> mode:=<MODE>
 ```
 
-Then, in a **new terminal**, drive the robot:
+| Parameter | Options | Default | Description |
+|---|---|---|---|
+| `world_name` | `empty`, `small_house`, `small_warehouse` | `empty` | Gazebo world file to load |
+| `mode` | `none`, `mapping`, `localization` | `none` | Operational mode |
+
+### Teleoperation
+
+In a **separate terminal**, drive the robot using arrow keys:
 
 ```bash
 ros2 run key_teleop key_teleop --ros-args -r key_vel:=/my_bot_controller/cmd_vel
 ```
 
-Use `↑ ↓ ← →` keys to move. The robot will build a real-time map as you drive.
-
----
-
-## 📖 Usage
-
-### Launch Parameters
-
-The `simulated.launch.py` file is the **single entry point** for the entire system. It accepts two key parameters:
-
-| Parameter | Values | Default | Description |
-|---|---|---|---|
-| `world_name` | `empty`, `small_house`, `small_warehouse` | `empty` | Gazebo world to load |
-| `mode` | `none`, `mapping`, `localization` | `none` | Operating mode |
-
-### Operating Modes
-
-#### 1️⃣ Simulation Only (No SLAM / Localization)
+### Mode 1 — Simulation Only
 
 ```bash
 ros2 launch my_bot_description simulated.launch.py world_name:=small_house
 ```
 
-Starts Gazebo, spawns the robot, and activates controllers. Useful for testing URDF and basic teleoperation.
+Starts Gazebo with the robot spawned and controllers active. No SLAM or localization nodes are launched.
 
-#### 2️⃣ Mapping Mode — Build a Map with SLAM
+### Mode 2 — Mapping (SLAM)
 
 ```bash
 ros2 launch my_bot_description simulated.launch.py world_name:=small_house mode:=mapping
 ```
 
-Launches **SLAM Toolbox** alongside the simulation. Drive the robot around to build an occupancy grid map. RViz opens automatically to visualize the map in real time.
+Activates SLAM Toolbox alongside the simulation. Drive the robot to build an occupancy grid. RViz opens automatically for real-time visualization.
 
-**Save the map** when complete:
+**Save the map** after exploration:
 
 ```bash
-ros2 run nav2_map_server map_saver_cli -f ~/my_bot_ws/src/my_bot_localization/maps/my_map
+ros2 run nav2_map_server map_saver_cli -f ~/my_bot_ws/src/my_bot_localization/maps/<WORLD_NAME>
 ```
 
-#### 3️⃣ Localization Mode — Use a Pre-Built Map
+### Mode 3 — Localization (AMCL)
 
 ```bash
 ros2 launch my_bot_description simulated.launch.py world_name:=small_house mode:=localization
 ```
 
-Launches **Nav2 AMCL** with the saved map. The robot localizes itself on the known map using Lidar scans. RViz opens automatically — you can set the initial pose with the **2D Pose Estimate** tool.
+Launches Nav2 AMCL with the pre-built map. RViz opens automatically — set the initial pose with the **2D Pose Estimate** tool if needed.
 
-### Driving the Robot
-
-In a separate terminal:
-
-```bash
-ros2 run key_teleop key_teleop --ros-args -r key_vel:=/my_bot_controller/cmd_vel
-```
-
-| Key | Action |
-|---|---|
-| `↑` | Move forward |
-| `↓` | Move backward |
-| `←` | Turn left |
-| `→` | Turn right |
-| `Space` | Stop |
+> [!IMPORTANT]
+> The `world_name` parameter is passed to the localization stack as the **map file name**. When saving a map during the mapping phase, the file must be saved with the **exact same name** as the world (case-sensitive). For example, using `world_name:=small_warehouse` in localization mode will attempt to load `maps/small_warehouse.yaml`. If the map was saved under a different name, localization will fail.
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 my_bot_ws/
 └── src/
-    ├── my_bot_description/          # Robot model & simulation
+    ├── my_bot_description/
     │   ├── urdf/
-    │   │   ├── my_bot.urdf.xacro    # Main URDF (chassis, wheels, Lidar)
-    │   │   ├── my_bot_control.xacro # ros2_control hardware interfaces
-    │   │   └── my_bot_gazebo.xacro  # Gazebo plugins (physics, sensors)
+    │   │   ├── my_bot.urdf.xacro         # Main URDF: chassis, wheels, Lidar link
+    │   │   ├── my_bot_control.xacro       # ros2_control hardware interfaces
+    │   │   └── my_bot_gazebo.xacro        # Gazebo plugins: physics, sensors, ros2_control
     │   ├── launch/
-    │   │   ├── gazebo.launch.py     # Gazebo + robot spawn + bridges
-    │   │   └── simulated.launch.py  # Full system launcher (entry point)
-    │   ├── worlds/                  # Gazebo .world files
-    │   └── models/                  # Gazebo model assets
+    │   │   ├── gazebo.launch.py           # Gazebo + robot spawn + sensor bridges
+    │   │   └── simulated.launch.py        # Top-level orchestrator (entry point)
+    │   ├── worlds/                        # .world files (empty, small_house, small_warehouse)
+    │   └── models/                        # Gazebo visual assets and meshes
     │
-    ├── my_bot_controller/           # Motor & joint control
+    ├── my_bot_controller/
     │   ├── config/
-    │   │   └── my_bot_controllers.yaml  # Controller params
+    │   │   └── my_bot_controllers.yaml    # Controller parameters and velocity limits
     │   └── launch/
-    │       └── controller.launch.py     # Spawns ros2_control nodes
+    │       └── controller.launch.py       # JointStateBroadcaster + DiffDriveController
     │
-    ├── my_bot_mapping/              # SLAM
+    ├── my_bot_mapping/
     │   ├── config/
-    │   │   └── slam_toolbox.yaml    # SLAM Toolbox params
+    │   │   └── slam_toolbox.yaml          # SLAM solver, scan matching, loop closure params
     │   ├── launch/
-    │   │   └── slam.launch.py       # SLAM + map saver + lifecycle
-    │   └── rviz/
+    │   │   └── slam.launch.py             # SLAM Toolbox + Map Saver + Lifecycle Manager
+    │   └── rviz/                          # Pre-configured RViz layout for mapping
     │
-    └── my_bot_localization/         # Localization
+    └── my_bot_localization/
         ├── config/
-        │   └── amcl.yaml            # AMCL params
+        │   └── amcl.yaml                  # AMCL particle filter and laser model params
         ├── launch/
-        │   └── global_localization.launch.py
-        ├── maps/                    # Pre-built map files (.pgm + .yaml)
-        └── rviz/
+        │   └── global_localization.launch.py  # Map Server + AMCL + Lifecycle Manager
+        ├── maps/                          # Saved occupancy grids (.pgm + .yaml)
+        └── rviz/                          # Pre-configured RViz layout for localization
 ```
 
 ---
 
-## ⚙ Configuration
+## Robot Specifications
 
-### Robot Physical Parameters
+### Physical Model
 
-Defined in `my_bot_description/urdf/my_bot.urdf.xacro`:
-
-| Parameter | Value |
+| Property | Value |
 |---|---|
-| Chassis size | 0.50 × 0.35 × 0.15 m |
+| Drive type | Differential drive (2 powered wheels + 2 passive casters) |
+| Chassis dimensions | 0.50 × 0.35 × 0.15 m |
 | Chassis mass | 8.0 kg |
-| Wheel radius | 0.075 m |
-| Wheel separation | 0.39 m |
-| Caster radius | 0.0375 m |
-| Lidar | 360° GPU ray, 12 m range, 350 samples |
+| Wheel radius / separation | 0.075 m / 0.39 m |
+| Lidar | 360° GPU ray sensor, 12 m range, 350 samples at 5 Hz |
+| IMU | 6-axis (accelerometer + gyroscope) |
 
 ### Controller Limits
 
-Defined in `my_bot_controller/config/my_bot_controllers.yaml`:
-
 | Parameter | Value |
 |---|---|
-| Max linear velocity | 1.0 m/s |
+| Max linear velocity | 1.0 m/s (forward) / −0.5 m/s (reverse) |
 | Max angular velocity | 1.7 rad/s |
-| Control loop rate | 100 Hz |
-| cmd_vel timeout | 0.5 s |
+| Linear acceleration | 0.8 m/s² |
+| Control loop frequency | 100 Hz |
 
 ---
 
-## 📄 License
+## License
 
-This project is licensed under the **Apache License 2.0** — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for details.
 
 ---
 
-## 👤 Author
+## Author
 
-**Ali Zabun** — [alizabun5991@gmail.com](mailto:alizabun5991@gmail.com)
+**Ali Zabun**  
+📧 [alizabun5991@gmail.com](mailto:alizabun5991@gmail.com)  
+🔗 [github.com/alizabun](https://github.com/alizabun)
